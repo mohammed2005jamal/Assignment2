@@ -1,0 +1,181 @@
+<?php
+session_start();
+
+// مصفوفة التصنيفات
+$categories = ["إلكترونيات", "ملابس", "كتب", "منزل", "ألعاب"];
+
+// حفظ المنتجات في السيشن (أول مرة بس)
+if (!isset($_SESSION['products'])) {
+    $_SESSION['products'] = [
+        ["id" => 1, "name" => "سماعات", "description" => "سماعات بلوتوث عادية", "price" => 20.5, "category" => "إلكترونيات"],
+        ["id" => 2, "name" => "قميص", "description" => "قميص قطن للرجال", "price" => 15.0, "category" => "ملابس"],
+    ];
+}
+
+$products = $_SESSION['products'];
+$errors = [];
+$name = $desc = $price = $cat = "";
+$success = "";
+
+// حذف منتج
+if (isset($_GET['delete'])) {
+    $deleteId = (int)$_GET['delete'];
+    foreach ($products as $k => $p) {
+        if ($p['id'] == $deleteId) {
+            unset($products[$k]);
+        }
+    }
+    $_SESSION['products'] = array_values($products); // إعادة ترتيب المصفوفة
+    $success = "تم حذف المنتج بنجاح";
+}
+
+// إضافة منتج جديد
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $name = trim($_POST["name"]);
+    $desc = trim($_POST["description"]);
+    $price = trim($_POST["price"]);
+    $cat = $_POST["category"];
+
+    if (empty($name)) {
+        $errors["name"] = "الاسم مطلوب";
+    } elseif (strlen($name) < 2) {
+        $errors["name"] = "الاسم قصير جدًا";
+    }
+
+    if (empty($desc)) {
+        $errors["description"] = "الوصف مطلوب";
+    } elseif (strlen($desc) < 10) {
+        $errors["description"] = "الوصف قصير جدًا";
+    }
+
+    if (empty($price)) {
+        $errors["price"] = "السعر مطلوب";
+    } elseif (!is_numeric($price) || $price <= 0) {
+        $errors["price"] = "السعر يجب أن يكون رقم موجب";
+    }
+
+    if (empty($cat) || !in_array($cat, $categories)) {
+        $errors["category"] = "اختر تصنيف صحيح";
+    }
+
+    if (count($errors) == 0) {
+        $newId = count($products) > 0 ? max(array_column($products, 'id')) + 1 : 1;
+        $products[] = [
+            "id" => $newId,
+            "name" => htmlspecialchars($name),
+            "description" => htmlspecialchars($desc),
+            "price" => number_format($price, 2),
+            "category" => $cat
+        ];
+        $_SESSION['products'] = $products;
+
+        $name = $desc = $price = $cat = "";
+        $success = "تمت إضافة المنتج بنجاح";
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>إدارة المنتجات</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #f9f9f9, #e9ecef);
+            font-family: "Tahoma", sans-serif;
+        }
+        .card {
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            border-radius: 12px;
+        }
+        .btn-delete {
+            background-color: #dc3545;
+            color: white;
+        }
+        .btn-delete:hover {
+            background-color: #c82333;
+        }
+    </style>
+</head>
+<body>
+<div class="container my-4">
+
+    <h2 class="mb-4 text-center text-primary"> إدارة المنتجات</h2>
+
+    <?php if (!empty($success)): ?>
+        <div class="alert alert-success"><?= $success ?></div>
+    <?php endif; ?>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <h4 class="mb-3">قائمة المنتجات</h4>
+            <table class="table table-striped align-middle">
+                <thead class="table-secondary">
+                    <tr>
+                        <th>#</th>
+                        <th>الاسم</th>
+                        <th>الوصف</th>
+                        <th>السعر ($)</th>
+                        <th>التصنيف</th>
+                        <th>إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (count($products) > 0): ?>
+                    <?php foreach ($products as $p): ?>
+                        <tr>
+                            <td><?= $p["id"] ?></td>
+                            <td><?= $p["name"] ?></td>
+                            <td><?= $p["description"] ?></td>
+                            <td><?= $p["price"] ?></td>
+                            <td><?= $p["category"] ?></td>
+                            <td>
+                                <a href="?delete=<?= $p["id"] ?>" class="btn btn-sm btn-delete" onclick="return confirm('هل أنت متأكد من الحذف؟')">حذف</a>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <tr><td colspan="6" class="text-center text-muted">لا توجد منتجات بعد</td></tr>
+                <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <h4 class="mb-3">إضافة منتج جديد</h4>
+            <form method="post">
+                <div class="mb-3">
+                    <label class="form-label">الاسم</label>
+                    <input type="text" name="name" class="form-control <?php if(isset($errors["name"])) echo 'is-invalid'; ?>" value="<?= $name ?>">
+                    <?php if(isset($errors["name"])): ?><div class="invalid-feedback"><?= $errors["name"] ?></div><?php endif; ?>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">الوصف</label>
+                    <textarea name="description" class="form-control <?php if(isset($errors["description"])) echo 'is-invalid'; ?>"><?= $desc ?></textarea>
+                    <?php if(isset($errors["description"])): ?><div class="invalid-feedback"><?= $errors["description"] ?></div><?php endif; ?>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">السعر</label>
+                    <input type="text" name="price" class="form-control <?php if(isset($errors["price"])) echo 'is-invalid'; ?>" value="<?= $price ?>">
+                    <?php if(isset($errors["price"])): ?><div class="invalid-feedback"><?= $errors["price"] ?></div><?php endif; ?>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">التصنيف</label>
+                    <select name="category" class="form-select <?php if(isset($errors["category"])) echo 'is-invalid'; ?>">
+                        <option value="">-- اختر --</option>
+                        <?php foreach ($categories as $c): ?>
+                            <option value="<?= $c ?>" <?php if($cat == $c) echo 'selected'; ?>><?= $c ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <?php if(isset($errors["category"])): ?><div class="invalid-feedback"><?= $errors["category"] ?></div><?php endif; ?>
+                </div>
+                <button type="submit" class="btn btn-primary"> إضافة</button>
+            </form>
+        </div>
+    </div>
+</div>
+</body>
+</html>
